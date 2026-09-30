@@ -1,0 +1,6 @@
+{
+  "name": "GeoStamp Camera",
+  "description": "GPS camera with live location, altitude, compass, coordinates, and photo watermarking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
