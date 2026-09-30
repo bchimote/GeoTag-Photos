@@ -16,16 +16,21 @@ import com.example.data.GeoPhotoEntity
 import com.example.data.GeoPhotoRepository
 import com.example.data.SettingsManager
 import com.example.data.UserStampSettings
+import com.example.data.export.CsvWaypointParser
+import com.example.data.export.GeoDataExporter
+import com.example.data.export.SurveyPoint
 import com.example.location.CompassData
 import com.example.location.CompassTracker
 import com.example.location.GeoLocationData
 import com.example.location.LocationTracker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface AppScreen {
@@ -34,6 +39,7 @@ sealed interface AppScreen {
     data object Gallery : AppScreen
     data class PhotoDetail(val photoId: Long) : AppScreen
     data object Settings : AppScreen
+    data object SurveyMap : AppScreen
 }
 
 class GeoStampViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +57,15 @@ class GeoStampViewModel(application: Application) : AndroidViewModel(application
 
     val savedPhotos: StateFlow<List<GeoPhotoEntity>> = repository.allPhotos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _surveyPoints = MutableStateFlow<List<SurveyPoint>>(emptyList())
+    val surveyPoints: StateFlow<List<SurveyPoint>> = _surveyPoints.asStateFlow()
+
+    private val _isImportingCsv = MutableStateFlow(false)
+    val isImportingCsv: StateFlow<Boolean> = _isImportingCsv.asStateFlow()
+
+    private val _importProgress = MutableStateFlow(0)
+    val importProgress: StateFlow<Int> = _importProgress.asStateFlow()
 
     private val _currentScreen = MutableStateFlow<AppScreen>(AppScreen.Camera)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
@@ -227,6 +242,102 @@ class GeoStampViewModel(application: Application) : AndroidViewModel(application
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(webIntent)
+        }
+    }
+
+    fun openInGoogleEarth(context: Context, latitude: Double, longitude: Double) {
+        val earthWebUrl = "https://earth.google.com/web/@$latitude,$longitude,300a,800d,35y,0h,45t,0r"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(earthWebUrl)).apply {
+                setPackage("com.google.earth")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(earthWebUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(browserIntent)
+        }
+    }
+
+    suspend fun importCsvFile(uri: Uri): Int = withContext(Dispatchers.IO) {
+        _isImportingCsv.value = true
+        _importProgress.value = 0
+        try {
+            val contentResolver = getApplication<Application>().contentResolver
+            val inputStream = contentResolver.openInputStream(uri) ?: return@withContext 0
+            val parsed = CsvWaypointParser.parseStreaming(inputStream) { count ->
+                _importProgress.value = count
+            }
+            inputStream.close()
+            withContext(Dispatchers.Main) {
+                _surveyPoints.value = parsed
+            }
+            parsed.size
+        } catch (e: Exception) {
+            e.printStackTrace()
+            0
+        } finally {
+            _isImportingCsv.value = false
+        }
+    }
+
+    fun loadSampleSurveyPoints() {
+        val loc = locationData.value
+        val samples = CsvWaypointParser.getSampleWaypoints(loc.latitude, loc.longitude)
+        _surveyPoints.value = samples
+    }
+
+    fun clearSurveyPoints() {
+        _surveyPoints.value = emptyList()
+    }
+
+    fun exportPhotosCsv(context: Context) {
+        viewModelScope.launch {
+            val photos = savedPhotos.value
+            if (photos.isEmpty()) {
+                _captureMessage.value = "No photos to export"
+                return@launch
+            }
+            try {
+                val file = GeoDataExporter.exportToCsv(context, photos)
+                GeoDataExporter.shareExportedFile(context, file, "text/csv", "GeoStamp Photos CSV")
+            } catch (e: Exception) {
+                _captureMessage.value = "CSV Export failed: ${e.localizedMessage}"
+            }
+        }
+    }
+
+    fun exportPhotosKml(context: Context) {
+        viewModelScope.launch {
+            val photos = savedPhotos.value
+            if (photos.isEmpty()) {
+                _captureMessage.value = "No photos to export"
+                return@launch
+            }
+            try {
+                val file = GeoDataExporter.exportToKml(context, photos)
+                GeoDataExporter.shareExportedFile(context, file, "application/vnd.google-earth.kml+xml", "GeoStamp Points KML")
+            } catch (e: Exception) {
+                _captureMessage.value = "KML Export failed: ${e.localizedMessage}"
+            }
+        }
+    }
+
+    fun exportPhotosKmz(context: Context) {
+        viewModelScope.launch {
+            val photos = savedPhotos.value
+            if (photos.isEmpty()) {
+                _captureMessage.value = "No photos to export"
+                return@launch
+            }
+            try {
+                val file = GeoDataExporter.exportToKmz(context, photos)
+                GeoDataExporter.shareExportedFile(context, file, "application/vnd.google-earth.kmz", "GeoStamp Field Photos KMZ")
+            } catch (e: Exception) {
+                _captureMessage.value = "KMZ Export failed: ${e.localizedMessage}"
+            }
         }
     }
 

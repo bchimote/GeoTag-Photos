@@ -12,6 +12,7 @@ import com.example.ui.screens.GalleryScreen
 import com.example.ui.screens.PhotoDetailScreen
 import com.example.ui.screens.PhotoReviewScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SurveyMapScreen
 
 @Composable
 fun GeoStampApp(
@@ -45,6 +46,9 @@ fun GeoStampApp(
             }
             is AppScreen.Settings -> {
                 SettingsScreen(viewModel = viewModel)
+            }
+            is AppScreen.SurveyMap -> {
+                SurveyMapScreen(viewModel = viewModel)
             }
         }
     }

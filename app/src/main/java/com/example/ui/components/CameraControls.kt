@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.LocationSearching
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
@@ -75,6 +76,7 @@ fun CameraTopBar(
     onCycleFlash: () -> Unit,
     onToggleGrid: () -> Unit,
     onFlipCamera: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -90,7 +92,7 @@ fun CameraTopBar(
             onClick = onCycleFlash,
             modifier = Modifier
                 .background(Color(0x66000000), CircleShape)
-                .size(44.dp)
+                .size(42.dp)
                 .testTag("flash_toggle_button")
         ) {
             val icon = when (flashMode) {
@@ -102,7 +104,7 @@ fun CameraTopBar(
                 imageVector = icon,
                 contentDescription = "Flash mode: $flashMode",
                 tint = if (flashMode == FlashMode.OFF) Color.White else Color(0xFFFBBF24),
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
 
@@ -111,7 +113,7 @@ fun CameraTopBar(
             onClick = onToggleGrid,
             modifier = Modifier
                 .background(Color(0x66000000), CircleShape)
-                .size(44.dp)
+                .size(42.dp)
                 .testTag("grid_toggle_button")
         ) {
             val icon = when (gridMode) {
@@ -123,7 +125,23 @@ fun CameraTopBar(
                 imageVector = icon,
                 contentDescription = "Grid mode: $gridMode",
                 tint = if (gridMode == CameraGridMode.OFF) Color.White else Color(0xFF38BDF8),
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        // Survey Map Button
+        IconButton(
+            onClick = onOpenMap,
+            modifier = Modifier
+                .background(Color(0x66000000), CircleShape)
+                .size(42.dp)
+                .testTag("survey_map_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Map,
+                contentDescription = "Survey Map",
+                tint = Color(0xFF38BDF8),
+                modifier = Modifier.size(20.dp)
             )
         }
 
@@ -132,14 +150,14 @@ fun CameraTopBar(
             onClick = onFlipCamera,
             modifier = Modifier
                 .background(Color(0x66000000), CircleShape)
-                .size(44.dp)
+                .size(42.dp)
                 .testTag("camera_flip_button")
         ) {
             Icon(
                 imageVector = Icons.Default.FlipCameraAndroid,
                 contentDescription = "Flip Camera",
                 tint = Color.White,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
 
@@ -148,14 +166,14 @@ fun CameraTopBar(
             onClick = onOpenSettings,
             modifier = Modifier
                 .background(Color(0x66000000), CircleShape)
-                .size(44.dp)
+                .size(42.dp)
                 .testTag("settings_button")
         ) {
             Icon(
                 imageVector = Icons.Default.Settings,
                 contentDescription = "Settings",
                 tint = Color.White,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }

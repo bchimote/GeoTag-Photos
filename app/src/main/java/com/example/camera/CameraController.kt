@@ -79,6 +79,33 @@ class CameraController(private val context: Context) {
             )
         } catch (e: Exception) {
             e.printStackTrace()
+            try {
+                // Fallback to any available camera selector
+                val fallbackSelector = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                    CameraSelector.DEFAULT_FRONT_CAMERA
+                } else {
+                    CameraSelector.DEFAULT_BACK_CAMERA
+                }
+                provider.unbindAll()
+                camera = provider.bindToLifecycle(
+                    lifecycleOwner,
+                    fallbackSelector,
+                    preview,
+                    imageCapture
+                )
+            } catch (fallbackError: Exception) {
+                fallbackError.printStackTrace()
+            }
+        }
+    }
+
+    fun unbindCamera() {
+        try {
+            cameraProvider?.unbindAll()
+            camera = null
+            imageCapture = null
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +110,14 @@ fun CameraScreen(
     // Camera controller instance
     val cameraController = remember { CameraController(context) }
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
+
+    // Clean up camera streaming when navigating away to other screens
+    DisposableEffect(lifecycleOwner) {
+        onDispose {
+            cameraController.unbindCamera()
+            previewViewRef = null
+        }
+    }
 
     // Tap to focus UI animation state
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
@@ -202,6 +213,10 @@ fun CameraScreen(
                             }
                         }
                     },
+                    onRelease = {
+                        cameraController.unbindCamera()
+                        previewViewRef = null
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -225,50 +240,61 @@ fun CameraScreen(
                     locationData = locationData,
                     compassData = compassData,
                     settings = settings,
-                    modifier = Modifier.padding(bottom = 120.dp, top = 90.dp)
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 120.dp, top = 80.dp)
                 )
 
-                // Viewfinder GPS & Compass badge
-                ViewfinderGpsBadge(
-                    locationData = locationData,
-                    compassData = compassData,
-                    onRefineGps = { viewModel.refineGpsLocation() },
+                // Top Controls Container safely padded below Notification / Status Bar
+                Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 64.dp)
-                )
+                        .statusBarsPadding()
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Top Controls (Flash, Grid, Flip, Map, Settings)
+                    CameraTopBar(
+                        flashMode = cameraController.currentFlashMode,
+                        gridMode = settings.gridMode,
+                        onCycleFlash = { cameraController.cycleFlashMode() },
+                        onToggleGrid = { viewModel.settingsManager.toggleGridMode() },
+                        onFlipCamera = {
+                            previewViewRef?.let { cameraController.toggleCamera(lifecycleOwner, it) }
+                        },
+                        onOpenMap = { viewModel.navigateTo(AppScreen.SurveyMap) },
+                        onOpenSettings = { viewModel.navigateTo(AppScreen.Settings) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-                // Location Status Bar (Permission / GPS off warning)
-                LocationStatusBar(
-                    hasLocationPermission = locationData.hasPermission,
-                    isGpsEnabled = locationData.isGpsEnabled,
-                    onRequestLocationPermission = {
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Viewfinder GPS & Compass badge
+                    ViewfinderGpsBadge(
+                        locationData = locationData,
+                        compassData = compassData,
+                        onRefineGps = { viewModel.refineGpsLocation() }
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Location Status Bar (Permission / GPS off warning)
+                    LocationStatusBar(
+                        hasLocationPermission = locationData.hasPermission,
+                        isGpsEnabled = locationData.isGpsEnabled,
+                        onRequestLocationPermission = {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
                             )
-                        )
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 96.dp)
-                )
+                        }
+                    )
+                }
 
-                // Top Controls (Flash, Grid, Flip, Settings)
-                CameraTopBar(
-                    flashMode = cameraController.currentFlashMode,
-                    gridMode = settings.gridMode,
-                    onCycleFlash = { cameraController.cycleFlashMode() },
-                    onToggleGrid = { viewModel.settingsManager.toggleGridMode() },
-                    onFlipCamera = {
-                        previewViewRef?.let { cameraController.toggleCamera(lifecycleOwner, it) }
-                    },
-                    onOpenSettings = { viewModel.navigateTo(AppScreen.Settings) },
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-
-                // Bottom Controls (Gallery, Shutter, Note)
+                // Bottom Controls (Gallery, Shutter, Note) safely padded above Navigation Bar
                 CameraBottomBar(
                     isCapturing = isCapturing,
                     recentPhoto = savedPhotos.firstOrNull(),
@@ -279,7 +305,9 @@ fun CameraScreen(
                         noteInput = settings.customNote
                         showNoteDialog = true
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                 )
             }
         }

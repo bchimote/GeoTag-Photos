@@ -2,5 +2,7 @@
 <paths>
     <files-path name="internal_images" path="stamped_photos/" />
     <cache-path name="shared_images" path="shared_photos/" />
+    <cache-path name="exports" path="exports/" />
+    <files-path name="export_files" path="exports/" />
     <external-files-path name="external_images" path="stamped_photos/" />
 </paths>

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
@@ -309,23 +310,55 @@ fun PhotoDetailScreen(
                         value = CoordinateFormatter.formatDateTime(photo.timestamp)
                     )
 
-                    // Open In Maps Button
-                    FilledTonalButton(
+                    // Action Buttons Row: Survey Map & Google Maps
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                viewModel.navigateTo(AppScreen.SurveyMap)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("detail_survey_map_button")
+                        ) {
+                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Survey Map", fontSize = 12.sp)
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                viewModel.openInMaps(
+                                    context,
+                                    photo.latitude,
+                                    photo.longitude,
+                                    photo.note.ifBlank { "GeoStamp Photo" }
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("detail_open_maps_button")
+                        ) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Google Maps", fontSize = 12.sp)
+                        }
+                    }
+
+                    // Export Single Photo KML Placemark
+                    androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            viewModel.openInMaps(
-                                context,
-                                photo.latitude,
-                                photo.longitude,
-                                photo.note.ifBlank { "GeoStamp Photo" }
-                            )
+                            viewModel.exportPhotosKml(context)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("detail_open_maps_button")
+                            .testTag("detail_export_kml_button")
                     ) {
-                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Location in Google Maps")
+                        Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export GIS KML / KMZ", fontSize = 12.sp)
                     }
                 }
             }
