@@ -151,13 +151,13 @@ fun SurveyorStampCard(
 
                 if (settings.showCompassRose && compass.isSensorAvailable) {
                     val animatedRotation by animateFloatAsState(
-                        targetValue = compass.azimuthDegrees,
+                        targetValue = -compass.azimuthDegrees,
                         label = "compass_rot"
                     )
                     Icon(
                         imageVector = Icons.Default.Navigation,
-                        contentDescription = "Compass",
-                        tint = Color(0xFF38BDF8),
+                        contentDescription = "Compass pointing North",
+                        tint = Color(0xFFEF4444),
                         modifier = Modifier
                             .size(16.dp)
                             .rotate(animatedRotation)
@@ -217,7 +217,7 @@ fun SurveyorStampCard(
                 telemetry.add(CoordinateFormatter.formatAccuracy(location.accuracy, settings.unitSystem))
             }
             if (settings.showCompass && compass.isSensorAvailable) {
-                telemetry.add(CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection))
+                telemetry.add(CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection, compass.isUsingTrueNorth))
             }
             if (telemetry.isNotEmpty()) {
                 Text(
@@ -283,7 +283,7 @@ fun MinimalStampCard(
                 }
                 if (settings.showCompass && compass.isSensorAvailable) {
                     Text(
-                        text = CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection),
+                        text = CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection, compass.isUsingTrueNorth),
                         color = Color(0xFF94A3B8),
                         fontSize = 9.5.sp
                     )
@@ -357,7 +357,9 @@ fun TelemetryBanner(
                 )
                 val rightPart = mutableListOf<String>()
                 if (location.altitude != null) rightPart.add(CoordinateFormatter.formatAltitude(location.altitude, settings.unitSystem))
-                if (compass.isSensorAvailable) rightPart.add(CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection))
+                if (compass.isSensorAvailable) {
+                    rightPart.add(CoordinateFormatter.formatHeading(compass.azimuthDegrees, compass.cardinalDirection, compass.isUsingTrueNorth))
+                }
                 Text(
                     text = rightPart.joinToString(" | "),
                     color = Color(0xFFF59E0B),

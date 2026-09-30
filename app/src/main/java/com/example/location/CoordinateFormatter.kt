@@ -79,7 +79,14 @@ object CoordinateFormatter {
         return sdf.format(Date(timestamp))
     }
 
-    fun formatHeading(azimuth: Float?, cardinal: String?): String {
+    fun formatHeading(azimuth: Float?, cardinal: String?, isTrueNorth: Boolean = true): String {
+        if (azimuth == null) return "Heading: --"
+        val card = cardinal ?: getCardinalDirection(azimuth)
+        val type = if (isTrueNorth) "T" else "M"
+        return String.format(Locale.US, "%d° %s (%s)", azimuth.toInt() % 360, card, type)
+    }
+
+    fun formatHeadingSimple(azimuth: Float?, cardinal: String?): String {
         if (azimuth == null) return "Heading: --"
         val card = cardinal ?: getCardinalDirection(azimuth)
         return String.format(Locale.US, "%d° %s", azimuth.toInt() % 360, card)

@@ -528,26 +528,37 @@ object WatermarkProcessor {
         }
         canvas.drawCircle(cx, cy, radius, ringPaint)
 
+        // Cardinal ticks
+        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(180, 255, 255, 255)
+            strokeWidth = radius * 0.08f
+        }
+        canvas.drawLine(cx, cy - radius, cx, cy - radius * 0.75f, tickPaint) // N mark at top
+        canvas.drawLine(cx + radius, cy, cx + radius * 0.75f, cy, tickPaint) // E mark
+        canvas.drawLine(cx, cy + radius, cx, cy + radius * 0.75f, tickPaint) // S mark
+        canvas.drawLine(cx - radius, cy, cx - radius * 0.75f, cy, tickPaint) // W mark
+
         val northPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(239, 68, 68) // Red needle
+            color = Color.rgb(239, 68, 68) // Red needle (points toward North)
             style = Paint.Style.FILL
         }
         val southPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(203, 213, 225) // Light gray
+            color = Color.rgb(203, 213, 225) // Light gray needle (points South)
             style = Paint.Style.FILL
         }
 
-        val rad = Math.toRadians(azimuth.toDouble() - 90.0)
-        val nx = (cx + radius * 0.75f * cos(rad)).toFloat()
-        val ny = (cy + radius * 0.75f * sin(rad)).toFloat()
-        val sx = (cx - radius * 0.75f * cos(rad)).toFloat()
-        val sy = (cy - radius * 0.75f * sin(rad)).toFloat()
+        // Relative to the phone top (heading), North is at angle -azimuth
+        val rad = Math.toRadians(-azimuth.toDouble() - 90.0)
+        val nx = (cx + radius * 0.72f * cos(rad)).toFloat()
+        val ny = (cy + radius * 0.72f * sin(rad)).toFloat()
+        val sx = (cx - radius * 0.72f * cos(rad)).toFloat()
+        val sy = (cy - radius * 0.72f * sin(rad)).toFloat()
 
         val perpRad = rad + Math.PI / 2.0
-        val wx = (radius * 0.25f * cos(perpRad)).toFloat()
-        val wy = (radius * 0.25f * sin(perpRad)).toFloat()
+        val wx = (radius * 0.22f * cos(perpRad)).toFloat()
+        val wy = (radius * 0.22f * sin(perpRad)).toFloat()
 
-        // North triangle
+        // North pointer
         val nPath = Path().apply {
             moveTo(nx, ny)
             lineTo(cx + wx, cy + wy)
@@ -556,7 +567,7 @@ object WatermarkProcessor {
         }
         canvas.drawPath(nPath, northPaint)
 
-        // South triangle
+        // South pointer
         val sPath = Path().apply {
             moveTo(sx, sy)
             lineTo(cx + wx, cy + wy)
@@ -564,6 +575,13 @@ object WatermarkProcessor {
             close()
         }
         canvas.drawPath(sPath, southPaint)
+
+        // Center pivot pin
+        val pivotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius * 0.18f, pivotPaint)
     }
 
     private fun saveToMediaStore(context: Context, bitmap: Bitmap, fileName: String): Uri? {

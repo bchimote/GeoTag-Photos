@@ -252,42 +252,54 @@ fun CameraBottomBar(
 fun ViewfinderGpsBadge(
     locationData: GeoLocationData,
     compassData: CompassData,
+    onRefineGps: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
-            .background(Color(0x99000000), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xD90F172A))
+            .border(1.dp, Color(0x6638BDF8), RoundedCornerShape(20.dp))
+            .clickable { onRefineGps() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // GPS fix indicator
-        val gpsColor = when {
-            locationData.isFixAcquired -> Color(0xFF22C55E) // Green
-            locationData.hasPermission && locationData.isGpsEnabled -> Color(0xFFFBBF24) // Yellow
-            else -> Color(0xFFEF4444) // Red
+        // GPS fix indicator & accuracy level
+        val gpsColor = when (locationData.accuracyLevel) {
+            com.example.location.GpsAccuracyLevel.EXCELLENT -> Color(0xFF10B981) // Emerald Green
+            com.example.location.GpsAccuracyLevel.GOOD -> Color(0xFF22C55E) // Green
+            com.example.location.GpsAccuracyLevel.MODERATE -> Color(0xFFFBBF24) // Amber
+            com.example.location.GpsAccuracyLevel.COARSE -> Color(0xFFF97316) // Orange
+            com.example.location.GpsAccuracyLevel.UNKNOWN -> {
+                if (locationData.hasPermission && locationData.isGpsEnabled) Color(0xFFFBBF24) else Color(0xFFEF4444)
+            }
         }
 
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(9.dp)
                 .background(gpsColor, CircleShape)
         )
 
         val lockText = when {
+            locationData.isRefining -> "Refining GPS..."
             locationData.isFixAcquired -> {
-                val acc = locationData.accuracy?.let { " (±${it.toInt()}m)" } ?: ""
-                "GPS Lock$acc"
+                val acc = locationData.accuracy?.let {
+                    if (it < 10) String.format(java.util.Locale.US, "±%.1fm", it)
+                    else "±${it.toInt()}m"
+                } ?: ""
+                "GPS Lock $acc"
             }
-            !locationData.hasPermission -> "GPS Permission"
-            !locationData.isGpsEnabled -> "GPS Off"
-            else -> "Acquiring Fix..."
+            !locationData.hasPermission -> "GPS Permission Needed"
+            !locationData.isGpsEnabled -> "GPS Disabled"
+            else -> "Acquiring Satellites..."
         }
         Text(
             text = lockText,
             color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold
         )
 
         // Divider
@@ -298,21 +310,22 @@ fun ViewfinderGpsBadge(
                 .background(Color.White.copy(alpha = 0.3f))
         )
 
-        // Compass heading
+        // Compass heading with True North indicator & needle pointing to North
         if (compassData.isSensorAvailable) {
-            val rot by animateFloatAsState(targetValue = compassData.azimuthDegrees, label = "needle")
+            val rot by animateFloatAsState(targetValue = -compassData.azimuthDegrees, label = "needle")
             Icon(
                 imageVector = Icons.Default.Navigation,
-                contentDescription = null,
-                tint = Color(0xFF38BDF8),
+                contentDescription = "Compass Needle Pointing North",
+                tint = Color(0xFFEF4444), // Red needle pointing towards North
                 modifier = Modifier
-                    .size(12.dp)
+                    .size(13.dp)
                     .rotate(rot)
             )
+            val northLabel = if (compassData.isUsingTrueNorth) "T" else "M"
             Text(
-                text = "${compassData.azimuthDegrees.toInt()}° ${compassData.cardinalDirection}",
+                text = "${compassData.azimuthDegrees.toInt()}° ${compassData.cardinalDirection} ($northLabel)",
                 color = Color(0xFF38BDF8),
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
         } else {

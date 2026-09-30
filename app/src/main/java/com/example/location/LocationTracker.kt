@@ -6,16 +6,20 @@ import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.Granularity
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,11 +48,31 @@ class LocationTracker(
     private var lastGeocodedLat: Double = 0.0
     private var lastGeocodedLon: Double = 0.0
     private var isTracking = false
+    private var bestLocation: Location? = null
+    private var refineCancellationTokenSource: CancellationTokenSource? = null
 
+    // Fused location callback
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            val location = result.lastLocation ?: return
-            handleNewLocation(location)
+            for (location in result.locations) {
+                evaluateAndApplyLocation(location)
+            }
+        }
+    }
+
+    // Direct hardware GPS listener for lowest latency & highest raw satellite accuracy
+    private val rawGpsListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            evaluateAndApplyLocation(location)
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        override fun onProviderEnabled(provider: String) {
+            refreshGpsStatus()
+        }
+        override fun onProviderDisabled(provider: String) {
+            refreshGpsStatus()
         }
     }
 
@@ -87,16 +111,19 @@ class LocationTracker(
         if (isTracking) return
         isTracking = true
 
-        // Request current last location first for fast start
+        // 1. Request last known location as initial immediate estimate
         fusedLocationClient.lastLocation.addOnSuccessListener { loc: Location? ->
             if (loc != null) {
-                handleNewLocation(loc)
+                evaluateAndApplyLocation(loc)
             }
         }
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
-            .setMinUpdateIntervalMillis(800L)
-            .setMinUpdateDistanceMeters(1.0f)
+        // 2. High-precision continuous request using FINE granularity and fastest interval
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 800L)
+            .setMinUpdateIntervalMillis(400L)
+            .setMinUpdateDistanceMeters(0.0f) // Keep evaluating precision even when standing still
+            .setGranularity(Granularity.GRANULARITY_FINE)
+            .setMaxUpdateDelayMillis(800L)
             .build()
 
         try {
@@ -105,18 +132,65 @@ class LocationTracker(
                 locationCallback,
                 Looper.getMainLooper()
             )
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             _locationData.value = _locationData.value.copy(hasPermission = false)
         }
+
+        // 3. Simultaneously register raw GPS Provider if available for lowest error satellite fixes
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    500L,
+                    0.0f,
+                    rawGpsListener,
+                    Looper.getMainLooper()
+                )
+            }
+        } catch (_: Exception) {
+        }
+
+        // 4. Force an active current high accuracy satellite ping
+        refineLocation()
     }
 
     fun stopTracking() {
         if (!isTracking) return
         isTracking = false
         geocodeJob?.cancel()
+        refineCancellationTokenSource?.cancel()
         try {
             fusedLocationClient.removeLocationUpdates(locationCallback)
         } catch (_: Exception) {
+        }
+        try {
+            locationManager.removeUpdates(rawGpsListener)
+        } catch (_: Exception) {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun refineLocation() {
+        if (!hasLocationPermission()) return
+        refineCancellationTokenSource?.cancel()
+        val cts = CancellationTokenSource()
+        refineCancellationTokenSource = cts
+
+        _locationData.value = _locationData.value.copy(isRefining = true)
+
+        try {
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
+                .addOnSuccessListener { loc: Location? ->
+                    _locationData.value = _locationData.value.copy(isRefining = false)
+                    if (loc != null) {
+                        evaluateAndApplyLocation(loc, forceUpdate = true)
+                    }
+                }
+                .addOnFailureListener {
+                    _locationData.value = _locationData.value.copy(isRefining = false)
+                }
+        } catch (_: Exception) {
+            _locationData.value = _locationData.value.copy(isRefining = false)
         }
     }
 
@@ -132,6 +206,40 @@ class LocationTracker(
         }
     }
 
+    /**
+     * Determines whether one Location reading is better than the current Location fix.
+     * Prevents low-accuracy cell tower or stale Wi-Fi updates from corrupting an accurate GPS fix.
+     */
+    private fun isBetterLocation(newLocation: Location, currentBest: Location?): Boolean {
+        if (currentBest == null) return true
+
+        val timeDelta = newLocation.time - currentBest.time
+        val isSignificantlyNewer = timeDelta > 15000L // 15 seconds
+        val isSignificantlyOlder = timeDelta < -15000L
+        val isNewer = timeDelta > 0
+
+        if (isSignificantlyNewer) return true
+        if (isSignificantlyOlder) return false
+
+        val accuracyDelta = (newLocation.accuracy - currentBest.accuracy).toInt()
+        val isMoreAccurate = accuracyDelta < 0
+        val isSignificantlyLessAccurate = accuracyDelta > 20
+
+        if (isMoreAccurate) return true
+        if (isNewer && !isSignificantlyLessAccurate) return true
+
+        return false
+    }
+
+    private fun evaluateAndApplyLocation(location: Location, forceUpdate: Boolean = false) {
+        val currentBest = bestLocation
+
+        if (forceUpdate || isBetterLocation(location, currentBest)) {
+            bestLocation = location
+            handleNewLocation(location)
+        }
+    }
+
     private fun handleNewLocation(location: Location) {
         val altitude = if (location.hasAltitude()) location.altitude else null
         val accuracy = if (location.hasAccuracy()) location.accuracy else null
@@ -143,7 +251,9 @@ class LocationTracker(
             longitude = location.longitude,
             altitude = altitude,
             accuracy = accuracy,
+            accuracyLevel = GpsAccuracyLevel.fromAccuracy(accuracy),
             speed = speed,
+            provider = location.provider,
             time = if (location.time > 0) location.time else System.currentTimeMillis(),
             isFixAcquired = true,
             hasPermission = true,

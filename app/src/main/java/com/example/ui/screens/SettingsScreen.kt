@@ -276,6 +276,13 @@ fun SettingsScreen(
                         testTag = "toggle_show_compass"
                     )
                     SettingToggleRow(
+                        title = "Use True North",
+                        subtitle = "Corrects for magnetic declination using GPS",
+                        checked = settings.useTrueNorth,
+                        onCheckedChange = { viewModel.settingsManager.updateSettings(settings.copy(useTrueNorth = it)) },
+                        testTag = "toggle_use_true_north"
+                    )
+                    SettingToggleRow(
                         title = "Date & Time",
                         subtitle = "Timestamp of photo capture",
                         checked = settings.showDateTime,

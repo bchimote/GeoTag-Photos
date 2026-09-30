@@ -50,6 +50,7 @@ data class UserStampSettings(
     val showDateTime: Boolean = true,
     val showNote: Boolean = true,
     val showCompassRose: Boolean = true,
+    val useTrueNorth: Boolean = true,
     val customNote: String = "",
     val saveToGallery: Boolean = true,
     val gridMode: CameraGridMode = CameraGridMode.RULE_OF_THIRDS
@@ -84,6 +85,7 @@ class SettingsManager(context: Context) {
             showDateTime = prefs.getBoolean("showDateTime", true),
             showNote = prefs.getBoolean("showNote", true),
             showCompassRose = prefs.getBoolean("showCompassRose", true),
+            useTrueNorth = prefs.getBoolean("useTrueNorth", true),
             customNote = prefs.getString("customNote", "") ?: "",
             saveToGallery = prefs.getBoolean("saveToGallery", true),
             gridMode = CameraGridMode.valueOf(
@@ -106,6 +108,7 @@ class SettingsManager(context: Context) {
             .putBoolean("showDateTime", newSettings.showDateTime)
             .putBoolean("showNote", newSettings.showNote)
             .putBoolean("showCompassRose", newSettings.showCompassRose)
+            .putBoolean("useTrueNorth", newSettings.useTrueNorth)
             .putString("customNote", newSettings.customNote)
             .putBoolean("saveToGallery", newSettings.saveToGallery)
             .putString("gridMode", newSettings.gridMode.name)

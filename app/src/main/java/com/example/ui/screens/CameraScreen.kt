@@ -232,6 +232,7 @@ fun CameraScreen(
                 ViewfinderGpsBadge(
                     locationData = locationData,
                     compassData = compassData,
+                    onRefineGps = { viewModel.refineGpsLocation() },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 64.dp)

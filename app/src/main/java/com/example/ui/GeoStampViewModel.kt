@@ -64,6 +64,24 @@ class GeoStampViewModel(application: Application) : AndroidViewModel(application
     init {
         compassTracker.start()
         locationTracker.startTracking()
+
+        viewModelScope.launch {
+            locationData.collect { loc ->
+                if (loc.isFixAcquired) {
+                    compassTracker.updateLocationForDeclination(loc.latitude, loc.longitude, loc.altitude)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            userSettings.collect { s ->
+                compassTracker.setUseTrueNorth(s.useTrueNorth)
+            }
+        }
+    }
+
+    fun refineGpsLocation() {
+        locationTracker.refineLocation()
     }
 
     override fun onCleared() {

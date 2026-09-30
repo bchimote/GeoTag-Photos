@@ -9,6 +9,7 @@ import com.example.data.StampStyle
 import com.example.data.UnitSystem
 import com.example.location.CoordinateFormatter
 import com.example.location.GeoLocationData
+import com.example.location.GpsAccuracyLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,6 +88,26 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun testHeadingFormattingWithNorthType() {
+        val trueHeading = CoordinateFormatter.formatHeading(270f, "W", isTrueNorth = true)
+        val magHeading = CoordinateFormatter.formatHeading(270f, "W", isTrueNorth = false)
+
+        assertTrue(trueHeading.contains("270° W (T)"))
+        assertTrue(magHeading.contains("270° W (M)"))
+    }
+
+    @Test
+    fun testGpsAccuracyLevels() {
+        assertEquals(GpsAccuracyLevel.EXCELLENT, GpsAccuracyLevel.fromAccuracy(2.1f))
+        assertEquals(GpsAccuracyLevel.EXCELLENT, GpsAccuracyLevel.fromAccuracy(3.9f))
+        assertEquals(GpsAccuracyLevel.GOOD, GpsAccuracyLevel.fromAccuracy(5.5f))
+        assertEquals(GpsAccuracyLevel.GOOD, GpsAccuracyLevel.fromAccuracy(9.8f))
+        assertEquals(GpsAccuracyLevel.MODERATE, GpsAccuracyLevel.fromAccuracy(14.0f))
+        assertEquals(GpsAccuracyLevel.COARSE, GpsAccuracyLevel.fromAccuracy(35.0f))
+        assertEquals(GpsAccuracyLevel.UNKNOWN, GpsAccuracyLevel.fromAccuracy(null))
+    }
+
+    @Test
     fun testSettingsPersistence() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsManager = SettingsManager(context)
@@ -99,6 +120,7 @@ class ExampleRobolectricTest {
             unitSystem = UnitSystem.IMPERIAL,
             stampStyle = StampStyle.MINIMAL,
             stampPosition = StampPosition.TOP_RIGHT,
+            useTrueNorth = true,
             customNote = "Robolectric Site 101"
         )
         settingsManager.updateSettings(updated)
@@ -108,6 +130,7 @@ class ExampleRobolectricTest {
         assertEquals(UnitSystem.IMPERIAL, reloaded.unitSystem)
         assertEquals(StampStyle.MINIMAL, reloaded.stampStyle)
         assertEquals(StampPosition.TOP_RIGHT, reloaded.stampPosition)
+        assertTrue(reloaded.useTrueNorth)
         assertEquals("Robolectric Site 101", reloaded.customNote)
     }
 
@@ -117,6 +140,7 @@ class ExampleRobolectricTest {
         assertFalse(loc.isFixAcquired)
         assertFalse(loc.hasPermission)
         assertFalse(loc.isGpsEnabled)
+        assertEquals(GpsAccuracyLevel.UNKNOWN, loc.accuracyLevel)
         assertEquals(null, loc.altitude)
         assertEquals(null, loc.accuracy)
         assertEquals(null, loc.addressLine)
